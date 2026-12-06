@@ -1,24 +1,28 @@
 // ============================================================
 // PawCare Hub – Core TypeScript Interfaces
 // ============================================================
-
 export type UserRole = 'owner' | 'vet' | 'provider' | 'admin';
+
+export type ProviderApplicationStatus =
+  | 'NOT_APPLIED'
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED';
 
 export interface User {
   id: string;
   name: string;
   email: string;
-  password: string; // plain text for demo only
   role: UserRole;
   avatar?: string;
   phone?: string;
   address?: string;
   bio?: string;
-  specialty?: string; // vet specialty
-  isApproved: boolean; // admin approval for vets/providers
+  specialty?: string;
+  isApproved?: boolean;
+  providerApplicationStatus?: ProviderApplicationStatus;
   createdAt: string;
 }
-
 export interface Pet {
   id: string;
   ownerId: string;
@@ -27,7 +31,8 @@ export interface Pet {
   breed: string;
   age: number;
   sex: 'Male' | 'Female';
-  weight: number; // kg
+  weight: number;
+  weightUnit: 'g' | 'kg';
   healthStatus: 'Healthy' | 'Under Treatment' | 'Needs Attention' | 'Critical';
   avatar?: string;
   notes?: string;

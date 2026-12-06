@@ -3,24 +3,28 @@ const services = [
   {
     icon: "🩺",
     name: "Veterinary Care",
+    category: "VETERINARY",
     description: "Professional health checkups and medical care for your pets.",
     color: "bg-[#E6D7FF]",
   },
   {
     icon: "✂️",
     name: "Grooming",
+    category: "GROOMING",
     description: "Keep your furry friends clean, comfortable, and happy.",
     color: "bg-[#FAD4E8]",
   },
   {
     icon: "🏡",
     name: "Pet Boarding",
+    category: "BOARDING",
     description: "A safe and caring place for your pets while you're away.",
     color: "bg-[#C8E283]",
   },
   {
-    icon: "🐾",
+    icon: "💚",
     name: "Pet Wellness",
+    category: "WELLNESS",
     description: "Routine care and guidance for a healthier pet life.",
     color: "bg-[#FFBE6B]",
   },
@@ -54,7 +58,7 @@ export default function Home() {
       <section id="home" className="grid items-center gap-12 px-6 py-20 md:grid-cols-2 md:px-16 md:py-28">
         <div>
           <span className="inline-block rounded-full bg-[#E6D7FF] px-4 py-2 text-sm font-bold text-[#310E68]">
-            ❤️ Care that feels like family
+            Care that feels like family
           </span>
 
           <h1 className="mt-7 max-w-xl text-5xl font-black leading-tight md:text-6xl">
@@ -62,7 +66,7 @@ export default function Home() {
           </h1>
 
           <p className="mt-6 max-w-lg text-lg leading-8 text-[#6B5148]">
-            Discover trusted veterinary care, grooming, and boarding services.
+            Discover trusted veterinary care, grooming, boarding, and wellness services.
             Give your beloved companions the care they deserve.
           </p>
 
@@ -98,7 +102,7 @@ export default function Home() {
               One convenient place to discover and book the services your pet needs.
             </p>
             <div className="mt-7 rounded-2xl bg-[#FAD4E8] p-4 font-semibold">
-              🐱 Because every pet deserves love.
+              🐾 Because every pet deserves love.
             </div>
           </div>
         </div>
@@ -115,26 +119,18 @@ export default function Home() {
 
         <div className="mx-auto mt-12 grid max-w-6xl gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {services.map((service) => (
-            <article key={service.name} className={`${service.color} rounded-3xl p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-lg`}>
+            <article key={service.category} className={`${service.color} rounded-3xl p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-lg`}>
               <div className="text-5xl">{service.icon}</div>
               <h3 className="mt-6 text-xl font-extrabold">{service.name}</h3>
               <p className="mt-3 text-sm leading-6 text-[#513B32]">{service.description}</p>
-              <a href="/services" className="mt-6 inline-block font-bold text-[#240702]">
+              <a
+                href={`/services?category=${service.category}`}
+                className="mt-6 inline-block font-bold text-[#240702]"
+              >
                 Explore →
               </a>
             </article>
           ))}
-        </div>
-      </section>
-
-      <section id="about" className="bg-[#310E68] px-6 py-20 text-white md:px-16">
-        <div className="mx-auto max-w-4xl text-center">
-          <p className="font-bold uppercase tracking-widest text-[#FFBE6B]">About PawCare Hub</p>
-          <h2 className="mt-4 text-4xl font-black">Your Pet's Care Journey Starts Here.</h2>
-          <p className="mx-auto mt-6 max-w-2xl leading-8 text-white/80">
-            PawCare Hub brings pet owners and pet care professionals together
-            through a convenient platform for discovering services and managing bookings.
-          </p>
         </div>
       </section>
 
@@ -146,7 +142,7 @@ export default function Home() {
           Caring for pets, connecting people.
         </p>
         <p className="mt-6 text-xs text-white/40">
-          © {new Date().getFullYear()} PawCare Hub. All rights reserved.
+          © 2026 PawCare Hub. All rights reserved.
         </p>
       </footer>
     </main>
