@@ -1,6 +1,8 @@
 
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useMemo, useState } from "react";
 
 const API_URL = "http://127.0.0.1:3001";
@@ -57,6 +59,7 @@ const categoryInfo: Record<
 
 export default function ServicesPage() {
   const [services, setServices] = useState<Service[]>([]);
+  const [rebookFromBookingId, setRebookFromBookingId] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] =
     useState<ServiceCategory | null>(null);
   const [loading, setLoading] = useState(true);
@@ -127,6 +130,9 @@ export default function ServicesPage() {
         }
       }
     }
+
+    const rebookFrom = new URLSearchParams(window.location.search).get("rebookFrom");
+    if (rebookFrom && /^\d+$/.test(rebookFrom)) setRebookFromBookingId(Number(rebookFrom));
 
     fetchServices();
 
@@ -292,6 +298,14 @@ export default function ServicesPage() {
                         </p>
                       </div>
                     </div>
+                    {(!rebookFromBookingId || service.category === "VETERINARY") && (
+                      <Link
+                        href={`/bookings/new?serviceId=${service.id}${rebookFromBookingId ? `&rebookFrom=${rebookFromBookingId}` : ""}`}
+                        className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-orange-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-orange-700"
+                      >
+                        {rebookFromBookingId ? "Choose this veterinarian" : "Book this service"}
+                      </Link>
+                    )}
                   </div>
                 </article>
               );

@@ -76,6 +76,43 @@ export class BookingsService {
     const pet = await this.petsService.findOne(dto.petId, ownerId);
     const service = await this.servicesService.findOne(dto.serviceId);
 
+    // A replacement appointment must be explicitly linked to an
+    // admin-approved cancellation owned by this pet owner.
+    let originalBooking: Booking | null = null;
+    if (dto.rebookedFromBookingId) {
+      originalBooking = await this.bookingsRepository.findOne({
+        where: { id: dto.rebookedFromBookingId, ownerId },
+        relations: { service: true },
+      });
+      if (!originalBooking) {
+        throw new NotFoundException('Original cancelled booking not found');
+      }
+      if (
+        originalBooking.status !== BookingStatus.CANCELLED ||
+        originalBooking.cancellationRequestStatus !== CancellationRequestStatus.APPROVED
+      ) {
+        throw new BadRequestException('Only an admin-approved cancelled appointment can be rebooked');
+      }
+      if (originalBooking.petId !== pet.id) {
+        throw new BadRequestException('A replacement appointment must be for the same pet');
+      }
+      if (originalBooking.providerId === service.providerId) {
+        throw new BadRequestException('Choose a different veterinarian for the replacement appointment');
+      }
+      if (originalBooking.service?.category !== 'VETERINARY' || service.category !== 'VETERINARY') {
+        throw new BadRequestException('A cancelled veterinary appointment must be replaced with another veterinary service');
+      }
+      if (originalBooking.refundStatus !== RefundStatus.NONE) {
+        throw new ConflictException('This appointment already has a refund request or refund decision');
+      }
+      const existingReplacement = await this.bookingsRepository.findOne({
+        where: { rebookedFromBookingId: originalBooking.id },
+      });
+      if (existingReplacement) {
+        throw new ConflictException('A replacement appointment has already been created for this cancellation');
+      }
+    }
+
     if (service.providerId === ownerId) {
       throw new BadRequestException(
         'You cannot book your own service',
@@ -191,6 +228,7 @@ export class BookingsService {
             bookingTime: dto.bookingTime,
             notes: dto.notes?.trim() || null,
             status: BookingStatus.PENDING,
+            rebookedFromBookingId: originalBooking?.id ?? null,
           });
 
           return transactionRepository.save(booking);
@@ -492,6 +530,15 @@ export class BookingsService {
     if (booking.refundStatus !== RefundStatus.NONE) {
       throw new ConflictException(
         'A refund request has already been submitted for this booking',
+      );
+    }
+
+    const replacementBooking = await this.bookingsRepository.findOne({
+      where: { rebookedFromBookingId: booking.id },
+    });
+    if (replacementBooking) {
+      throw new ConflictException(
+        'This cancelled appointment has already been used for a replacement booking and cannot also be refunded',
       );
     }
 

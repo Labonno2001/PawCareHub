@@ -38,6 +38,7 @@ export default function NewBookingPage() {
   const [service, setService] = useState<Service | null>(null);
   const [pets, setPets] = useState<Pet[]>([]);
   const [serviceId, setServiceId] = useState("");
+  const [rebookFromBookingId, setRebookFromBookingId] = useState<number | null>(null);
 
   const [petId, setPetId] = useState("");
   const [bookingDate, setBookingDate] = useState("");
@@ -61,6 +62,8 @@ export default function NewBookingPage() {
     }
 
     setServiceId(selectedServiceId);
+    const rebookFrom = new URLSearchParams(window.location.search).get("rebookFrom");
+    if (rebookFrom && /^\d+$/.test(rebookFrom)) setRebookFromBookingId(Number(rebookFrom));
 
     async function loadBookingData() {
       try {
@@ -141,6 +144,7 @@ export default function NewBookingPage() {
           bookingDate,
           bookingTime,
           notes: notes.trim() || undefined,
+          rebookedFromBookingId: rebookFromBookingId ?? undefined,
         }),
       });
 
@@ -162,7 +166,9 @@ export default function NewBookingPage() {
         );
       }
 
-      setNotice("Your booking request was submitted successfully.");
+      setNotice(rebookFromBookingId
+        ? "Your replacement appointment request was submitted. It is linked to your cancelled appointment."
+        : "Your booking request was submitted successfully.");
       router.push("/bookings");
       router.refresh();
     } catch (err) {
