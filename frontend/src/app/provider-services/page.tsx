@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePawCare } from "@/context/PawCareContext";
 
-const API_URL = "http://localhost:3001";
+const API_URL = "http://127.0.0.1:3001";
 
 type ServiceCategory =
   | "VETERINARY"
