@@ -38,7 +38,9 @@ export class ServicesService {
       name: dto.name,
       category: dto.category,
       description: dto.description,
-      price: dto.price,
+      // Provider submissions have no official price and remain unavailable until admin approval.
+      price: requesterRole === UserRole.ADMIN ? Number((dto as CreateServiceDto & { price?: number }).price ?? 0) : 0,
+      isActive: requesterRole === UserRole.ADMIN && Number((dto as CreateServiceDto & { price?: number }).price ?? 0) > 0,
       ...(dto.advanceAmount !== undefined
         ? { advanceAmount: dto.advanceAmount }
         : {}),
@@ -180,7 +182,25 @@ export class ServicesService {
       throw new NotFoundException('Service not found');
     }
 
+    if (!isAdmin && Object.prototype.hasOwnProperty.call(dto, 'price')) {
+      throw new ForbiddenException('Only an administrator can set or change the official service price');
+    }
+
+    const requestedAdvance = dto.advanceAmount ?? service.advanceAmount;
+    const requestedPrice = isAdmin && dto.price !== undefined ? dto.price : service.price;
+    if (requestedAdvance < 0 || (requestedPrice > 0 && requestedAdvance > requestedPrice)) {
+      throw new ForbiddenException('Advance payment cannot exceed the official service price');
+    }
+    if (isAdmin && dto.isActive === true && requestedPrice <= 0) {
+      throw new ForbiddenException('Set a valid official price before approving this service');
+    }
+
     Object.assign(service, dto);
+    if (!isAdmin) {
+      // Never allow providers to alter the official price or publish a pending service.
+      service.price = service.price;
+      if (service.price <= 0) service.isActive = false;
+    }
 
     return this.servicesRepository.save(service);
   }

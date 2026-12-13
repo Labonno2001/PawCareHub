@@ -14,7 +14,7 @@ interface AdminBookingRow {
   bookingTime: string;
   totalAmount: number;
   advanceAmount: number;
-  cancellationStatus?: string | null;
+  cancellationRequestStatus?: string | null;
   refundStatus?: string | null;
   cancellationReason?: string | null;
   pet?: { name?: string; species?: string };
@@ -111,7 +111,7 @@ export default function AdminBookingsPage() {
   const filtered = useMemo(() => {
     return bookings.filter((b) => {
       if (statusFilter === 'CANCELLATION_PENDING') {
-        if (b.cancellationStatus !== 'REQUESTED') return false;
+        if (b.cancellationRequestStatus !== 'REQUESTED') return false;
       } else if (statusFilter === 'REFUND_PENDING') {
         if (b.refundStatus !== 'REQUESTED' && b.refundStatus !== 'APPROVED') return false;
       } else if (statusFilter !== 'ALL' && b.status !== statusFilter) {
@@ -213,9 +213,9 @@ export default function AdminBookingsPage() {
                       </span>
                       <StatusBadge status={b.status} />
                       <StatusBadge status={b.paymentStatus} />
-                      {b.cancellationStatus && b.cancellationStatus !== 'NONE' && (
+                      {b.cancellationRequestStatus && b.cancellationRequestStatus !== 'NONE' && (
                         <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                          Cancel: {b.cancellationStatus}
+                          Cancel: {b.cancellationRequestStatus}
                         </span>
                       )}
                       {b.refundStatus && b.refundStatus !== 'NONE' && (
@@ -238,7 +238,7 @@ export default function AdminBookingsPage() {
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    {b.cancellationStatus === 'REQUESTED' && (
+                    {b.cancellationRequestStatus === 'REQUESTED' && (
                       <>
                         <button
                           type="button"

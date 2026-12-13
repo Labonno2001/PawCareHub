@@ -27,7 +27,6 @@ const DEFAULT_FORM = {
   name: '',
   category: 'GROOMING',
   description: '',
-  price: '1200',
   advanceAmount: '300',
   durationMinutes: '60',
   departmentId: '',
@@ -84,7 +83,6 @@ export default function ProviderServicesPage() {
       name: svc.name,
       category: svc.category,
       description: svc.description,
-      price: String(svc.price),
       advanceAmount: String(svc.advanceAmount ?? 0),
       durationMinutes: String(svc.durationMinutes),
       departmentId: svc.departmentId ? String(svc.departmentId) : '',
@@ -102,7 +100,6 @@ export default function ProviderServicesPage() {
         name: form.name.trim(),
         category: form.category.trim(),
         description: form.description.trim(),
-        price: Number(form.price),
         advanceAmount: Number(form.advanceAmount || 0),
         durationMinutes: Number(form.durationMinutes),
         departmentId: form.departmentId ? Number(form.departmentId) : undefined,
@@ -120,7 +117,7 @@ export default function ProviderServicesPage() {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        setFeedback({ type: 'success', text: `${form.name} is now available for booking.` });
+        setFeedback({ type: 'success', text: `${form.name} was submitted for administrator approval. It will become bookable after an official price is set.` });
       }
 
       setModalOpen(false);
@@ -224,7 +221,7 @@ export default function ProviderServicesPage() {
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-500">Total Fee</span>
                     <span className="font-bold text-slate-900">
-                      ৳{Number(svc.price).toLocaleString()}
+                      {Number(svc.price) > 0 ? `৳${Number(svc.price).toLocaleString()}` : 'Awaiting admin price'}
                     </span>
                   </div>
                   <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
@@ -310,15 +307,11 @@ export default function ProviderServicesPage() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Price (BDT)</label>
-              <input
-                type="number"
-                min={50}
-                required
-                value={form.price}
-                onChange={(e) => setForm({ ...form, price: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#0D9488]"
-              />
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Official Price (BDT)</label>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-700">
+                {editing && Number(editing.price) > 0 ? `৳${Number(editing.price).toLocaleString()}` : 'Set by administrator after review'}
+              </div>
+              <p className="mt-1 text-xs text-slate-500">Only an administrator can set or change this price.</p>
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -384,7 +377,7 @@ export default function ProviderServicesPage() {
               disabled={saving}
               className="rounded-xl bg-[#F97316] px-5 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
             >
-              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Publish Service'}
+              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Submit for Approval'}
             </button>
           </div>
         </form>

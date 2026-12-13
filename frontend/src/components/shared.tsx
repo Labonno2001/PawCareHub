@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, type ReactNode } from 'react';
+import React, { useState, useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCurrentDateStrings } from '@/lib/date-utils';
@@ -19,7 +19,6 @@ import {
   BarChart3,
   Settings,
   LogOut,
-  Bot,
   ClipboardList,
   Star,
   CreditCard,
@@ -223,7 +222,6 @@ const navItems: NavItem[] = [
   { label: 'Payments & Receipts', icon: <CreditCard size={18} />, href: '/payments', roles: ['owner'] },
   { label: 'Vet Records', icon: <FileText size={18} />, href: '/vet-records', roles: ['owner'] },
   { label: 'My Reviews', icon: <Star size={18} />, href: '/reviews', roles: ['owner'] },
-  { label: 'AI Pet Care Hub', icon: <Bot size={18} />, href: '/ai', roles: ['owner'] },
 
   // Veterinarian
   { label: 'Dashboard', icon: <Home size={18} />, href: '/vet-dashboard', roles: ['vet'] },
@@ -269,18 +267,48 @@ export function AppShell({
     logout,
     markNotificationRead,
     markAllNotificationsRead,
+    refreshNotifications,
   } = usePawCare();
   const pathname = usePathname();
   const router = useRouter();
   const { greeting } = useCurrentDateStrings();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationError, setNotificationError] = useState('');
+  const notificationRef = useRef<HTMLDivElement>(null);
 
+  // Close only when the pointer is outside the notification area. A document
+  // click listener can otherwise race with React's delegated click handling.
   useEffect(() => {
-    const closeDropdown = () => setNotifOpen(false);
-    document.addEventListener('click', closeDropdown);
-    return () => document.removeEventListener('click', closeDropdown);
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (
+        notificationRef.current &&
+        !notificationRef.current.contains(event.target as Node)
+      ) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    return () =>
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
   }, []);
+
+  const toggleNotifications = async () => {
+    const willOpen = !notifOpen;
+    setNotifOpen(willOpen);
+    if (willOpen) {
+      setNotificationsLoading(true);
+      setNotificationError('');
+      try {
+        await refreshNotifications();
+      } catch {
+        setNotificationError('Could not load notifications. Please try again.');
+      } finally {
+        setNotificationsLoading(false);
+      }
+    }
+  };
 
   useEffect(() => {
     if (authLoading) return;
@@ -427,9 +455,9 @@ export function AppShell({
           </span>
 
           {/* Notifications Bell */}
-          <div className="relative" onClick={(e) => e.stopPropagation()}>
+          <div className="relative" ref={notificationRef}>
             <button
-              onClick={() => setNotifOpen(!notifOpen)}
+              onClick={() => void toggleNotifications()}
               className="relative p-2 rounded-xl hover:bg-gray-100 transition"
               aria-label="Notifications"
             >
@@ -449,14 +477,28 @@ export function AppShell({
                   </h3>
                   {unreadCount > 0 && (
                     <button
-                      onClick={() => markAllNotificationsRead()}
+                      onClick={async () => {
+                        try {
+                          await markAllNotificationsRead();
+                          setNotificationError('');
+                        } catch {
+                          setNotificationError('Could not mark notifications as read. Please try again.');
+                        }
+                      }}
                       className="text-xs font-semibold text-[#F26419] hover:underline"
                     >
                       Mark all read
                     </button>
                   )}
                 </div>
-                {notifications.length === 0 ? (
+                {notificationError && (
+                  <p role="alert" className="px-4 py-2 text-xs text-red-600">
+                    {notificationError}
+                  </p>
+                )}
+                {notificationsLoading ? (
+                  <p className="p-5 text-sm text-gray-500 text-center">Loading notifications...</p>
+                ) : notifications.length === 0 ? (
                   <p className="p-5 text-sm text-gray-400 text-center">
                     No notifications yet
                   </p>
@@ -464,8 +506,15 @@ export function AppShell({
                   notifications.map((n) => (
                     <div
                       key={n.id}
-                      onClick={() => {
-                        if (!n.isRead) void markNotificationRead(n.id);
+                      onClick={async () => {
+                        if (!n.isRead) {
+                          try {
+                            await markNotificationRead(n.id);
+                            setNotificationError('');
+                          } catch {
+                            setNotificationError('Could not update this notification. Please try again.');
+                          }
+                        }
                       }}
                       className={`px-4 py-3 border-b last:border-0 cursor-pointer hover:bg-gray-50 transition ${
                         !n.isRead ? 'bg-[#FFBE6B]/15' : ''

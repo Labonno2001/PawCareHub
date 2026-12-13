@@ -1,11 +1,12 @@
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, ForbiddenException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 
 import { ServicesService } from './services.service';
 import { Service, ServiceCategory } from './entities/service.entity';
+import { UserRole } from '../users/entities/user.entity';
 
 describe('ServicesService', () => {
   let service: ServicesService;
@@ -53,25 +54,50 @@ describe('ServicesService', () => {
     expect(service).toBeDefined();
   });
 
-  it('should create a service with the logged-in provider ID', async () => {
+  it('should create provider submissions without a price and keep them inactive', async () => {
     const dto = {
       name: 'Pet Grooming',
       category: ServiceCategory.GROOMING,
       description: 'Professional pet grooming',
-      price: 500,
       durationMinutes: 60,
+      advanceAmount: 300,
     };
-
-    repository.create.mockReturnValue(mockService);
-    repository.save.mockResolvedValue(mockService);
+    const pending = { ...mockService, price: 0, advanceAmount: 300, isActive: false };
+    repository.create.mockReturnValue(pending);
+    repository.save.mockResolvedValue(pending);
 
     const result = await service.create(10, dto);
 
     expect(repository.create).toHaveBeenCalledWith({
-      ...dto,
+      name: dto.name,
+      category: dto.category,
+      description: dto.description,
+      price: 0,
+      advanceAmount: 300,
+      durationMinutes: dto.durationMinutes,
       providerId: 10,
+      isActive: false,
     });
-    expect(result).toEqual(mockService);
+    expect(result.isActive).toBe(false);
+    expect(result.price).toBe(0);
+  });
+
+  it('should allow an administrator to create a priced active service', async () => {
+    const dto = {
+      name: 'Pet Grooming',
+      category: ServiceCategory.GROOMING,
+      description: 'Professional pet grooming',
+      durationMinutes: 60,
+      price: 500,
+    };
+    repository.create.mockReturnValue(mockService);
+    repository.save.mockResolvedValue(mockService);
+    await service.create(1, dto, UserRole.ADMIN);
+    expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({
+      price: 500,
+      isActive: true,
+      providerId: 1,
+    }));
   });
 
   it('should return only active public services', async () => {
@@ -117,23 +143,22 @@ describe('ServicesService', () => {
     );
   });
 
-  it('should update a service owned by the provider', async () => {
-    const updatedService = {
-      ...mockService,
-      price: 700,
-    };
-
+  it('should reject provider attempts to change the official price', async () => {
     repository.findOne.mockResolvedValue({ ...mockService });
-    repository.save.mockResolvedValue(updatedService);
+    await expect(service.update(1, 10, { price: 700 })).rejects.toThrow(ForbiddenException);
+    expect(repository.save).not.toHaveBeenCalled();
+  });
 
-    const result = await service.update(1, 10, {
-      price: 700,
-    });
-
-    expect(repository.findOne).toHaveBeenCalledWith({
-      where: { id: 1, providerId: 10 },
-    });
+  it('should allow administrators to change the official price', async () => {
+    repository.findOne.mockResolvedValue({ ...mockService });
+    repository.save.mockImplementation(async (value) => value as Service);
+    const result = await service.update(1, 1, { price: 700 }, true);
     expect(result.price).toBe(700);
+  });
+
+  it('should reject advance amounts above the official price', async () => {
+    repository.findOne.mockResolvedValue({ ...mockService });
+    await expect(service.update(1, 10, { advanceAmount: 900 })).rejects.toThrow(ForbiddenException);
   });
 
   it('should prevent a provider from updating another provider service', async () => {

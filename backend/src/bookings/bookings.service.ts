@@ -602,16 +602,21 @@ export class BookingsService {
     providerId: number,
     status: BookingStatus,
   ): Promise<Booking> {
+    // Providers cannot cancel appointments directly. Cancellation must be
+    // submitted as a request and approved by an administrator.
+    if (status === BookingStatus.CANCELLED) {
+      throw new ForbiddenException(
+        'Providers cannot cancel appointments directly. Submit a cancellation request for admin approval.',
+      );
+    }
+
     const savedBooking = await this.bookingsRepository.manager.transaction(
       async (manager) => {
         const bookingRepo = manager.getRepository(Booking);
         const slotRepo = manager.getRepository(TimeSlot);
 
         const booking = await bookingRepo.findOne({
-          where: {
-            id: bookingId,
-            providerId,
-          },
+          where: { id: bookingId, providerId },
         });
 
         if (!booking) {
@@ -622,12 +627,8 @@ export class BookingsService {
           [BookingStatus.PENDING]: [
             BookingStatus.CONFIRMED,
             BookingStatus.REJECTED,
-            BookingStatus.CANCELLED,
           ],
-          [BookingStatus.CONFIRMED]: [
-            BookingStatus.COMPLETED,
-            BookingStatus.CANCELLED,
-          ],
+          [BookingStatus.CONFIRMED]: [BookingStatus.COMPLETED],
           [BookingStatus.REJECTED]: [],
           [BookingStatus.CANCELLED]: [],
           [BookingStatus.COMPLETED]: [],
@@ -641,14 +642,7 @@ export class BookingsService {
 
         booking.status = status;
 
-        if (
-          status === BookingStatus.REJECTED ||
-          status === BookingStatus.CANCELLED
-        ) {
-          if (status === BookingStatus.CANCELLED) {
-            booking.cancelledBy = providerId;
-            booking.cancelledAt = new Date();
-          }
+        if (status === BookingStatus.REJECTED) {
           await this.releaseSlotInTransaction(manager, booking.timeSlotId);
         } else if (status === BookingStatus.COMPLETED && booking.timeSlotId) {
           const slot = await slotRepo.findOne({
@@ -678,14 +672,6 @@ export class BookingsService {
         'Booking Declined',
         `Your booking request ${savedBooking.bookingRef || '#' + savedBooking.id} has been declined and the slot released.`,
         NotificationType.BOOKING_REJECTED,
-        savedBooking.id,
-      );
-    } else if (status === BookingStatus.CANCELLED) {
-      await this.sendNotificationSafely(
-        savedBooking.ownerId,
-        'Booking Cancelled',
-        `Your booking ${savedBooking.bookingRef || '#' + savedBooking.id} was cancelled by the provider.`,
-        NotificationType.BOOKING_CANCELLED,
         savedBooking.id,
       );
     } else if (status === BookingStatus.COMPLETED) {
@@ -972,11 +958,13 @@ export class BookingsService {
       throw new NotFoundException('Booking not found');
     }
 
-    if (booking.status !== BookingStatus.CONFIRMED) {
-      throw new BadRequestException(
-        'Only confirmed bookings can have a cancellation request',
-      );
-    }
+   
+if (booking.status !== BookingStatus.PENDING) {
+  throw new BadRequestException(
+    'Only pending bookings can have a cancellation request',
+  );
+}
+
 
     if (
       booking.cancellationRequestStatus ===
@@ -1089,6 +1077,20 @@ export class BookingsService {
       decision === 'APPROVE'
         ? 'Your booking cancellation request has been approved.'
         : 'Your booking cancellation request has been rejected.',
+      decision === 'APPROVE'
+        ? NotificationType.BOOKING_CANCELLED
+        : NotificationType.CANCELLATION_REJECTED,
+      savedBooking.id,
+    );
+
+    await this.sendNotificationSafely(
+      savedBooking.providerId,
+      decision === 'APPROVE'
+        ? 'Cancellation Request Approved'
+        : 'Cancellation Request Not Approved',
+      decision === 'APPROVE'
+        ? `Your cancellation request for booking ${savedBooking.bookingRef || '#' + savedBooking.id} was approved by the administrator.`
+        : `Your cancellation request for booking ${savedBooking.bookingRef || '#' + savedBooking.id} was not approved by the administrator.${savedBooking.cancellationAdminNote ? ' Admin note: ' + savedBooking.cancellationAdminNote : ''}`,
       decision === 'APPROVE'
         ? NotificationType.BOOKING_CANCELLED
         : NotificationType.CANCELLATION_REJECTED,

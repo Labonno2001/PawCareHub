@@ -332,7 +332,7 @@ export default function MyBookingsPage() {
               const canCancel =
                 b.status === 'PENDING' || b.status === 'CONFIRMED';
               const canPay =
-                (b.status === 'PENDING' || b.status === 'CONFIRMED') &&
+                b.status === 'PENDING' &&
                 b.paymentStatus !== 'PAID';
               const isPaid = b.paymentStatus === 'PAID';
               const canReview =

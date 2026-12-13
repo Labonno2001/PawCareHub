@@ -20,6 +20,9 @@ interface VetBooking {
   bookingTime: string;
   status: string;
   paymentStatus: string;
+  cancellationRequestStatus?: string;
+  cancellationReason?: string | null;
+  cancellationAdminNote?: string | null;
   notes: string | null;
   symptomSummary: string | null;
   pet?: {
@@ -104,6 +107,27 @@ export default function VetAppointmentsPage() {
     }
   }
 
+  async function requestCancellation(booking: VetBooking) {
+    const reason = window.prompt('Please explain why this appointment needs to be cancelled (at least 5 characters):');
+    if (reason === null) return;
+    if (reason.trim().length < 5) {
+      setError('Please provide a cancellation reason of at least 5 characters.');
+      return;
+    }
+    setError('');
+    setNotice('');
+    try {
+      await apiRequest(`/bookings/${booking.id}/cancellation-request`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      setNotice('Cancellation request submitted. The appointment remains active until an administrator reviews it.');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not submit cancellation request.');
+    }
+  }
+
   async function reviewReschedule(
     reqId: number,
     decision: 'APPROVE' | 'REJECT',
@@ -165,13 +189,17 @@ export default function VetAppointmentsPage() {
 
   const pendingReschedules = reschedules.filter((r) => r.status === 'PENDING');
   const visible =
-    filter === 'ALL' ? bookings : bookings.filter((b) => b.status === filter);
+    filter === 'ALL'
+      ? bookings
+      : filter === 'CANCELLATION_PENDING'
+        ? bookings.filter((b) => b.cancellationRequestStatus === 'REQUESTED')
+        : bookings.filter((b) => b.status === filter);
 
   return (
     <AppShell allowedRoles={['vet']} title="VETERINARY APPOINTMENTS 📅">
       <div className="space-y-6">
         <div className="flex flex-wrap gap-2">
-          {['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'].map(
+          {['ALL', 'PENDING', 'CONFIRMED', 'CANCELLATION_PENDING', 'COMPLETED', 'CANCELLED'].map(
             (tab) => (
               <button
                 key={tab}
@@ -182,7 +210,7 @@ export default function VetAppointmentsPage() {
                     : 'bg-white border text-gray-700'
                 }`}
               >
-                {tab}
+                {tab === 'CANCELLATION_PENDING' ? 'CANCELLATION REQUESTS' : tab}
               </button>
             ),
           )}
@@ -261,6 +289,19 @@ export default function VetAppointmentsPage() {
                     </span>
                     <StatusBadge status={b.status} />
                     <StatusBadge status={b.paymentStatus} />
+                   {b.status === 'PENDING' &&
+  b.cancellationRequestStatus &&
+  b.cancellationRequestStatus !== 'NONE' && (
+                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                        b.cancellationRequestStatus === 'REQUESTED'
+                          ? 'bg-amber-100 text-amber-800'
+                          : b.cancellationRequestStatus === 'APPROVED'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-rose-100 text-rose-800'
+                      }`}>
+                        Cancellation: {b.cancellationRequestStatus}
+                      </span>
+                    )}
                   </div>
                   <h3 className="text-lg font-extrabold">
                     {b.service?.name} — {b.pet?.name} ({b.pet?.species})
@@ -277,36 +318,55 @@ export default function VetAppointmentsPage() {
                       {b.symptomSummary || b.notes}
                     </p>
                   )}
+                  {b.cancellationRequestStatus === 'REQUESTED' && (
+                    <p className="text-xs text-amber-800 bg-amber-50 px-3 py-2 rounded-xl mt-1">
+                      Cancellation request awaiting administrator approval. Reason: {b.cancellationReason || 'Not provided'}
+                    </p>
+                  )}
+                 {b.status === 'PENDING' &&
+  b.cancellationRequestStatus === 'REJECTED' && (
+                    <p className="text-xs text-rose-800 bg-rose-50 px-3 py-2 rounded-xl mt-1">
+                      Your cancellation request was not approved by the administrator.{b.cancellationAdminNote ? ` Admin note: ${b.cancellationAdminNote}` : ''}
+                    </p>
+                  )}
+                  {b.cancellationRequestStatus === 'APPROVED' && (
+                    <p className="text-xs text-emerald-800 bg-emerald-50 px-3 py-2 rounded-xl mt-1">
+                      Your cancellation request was approved by the administrator. This appointment is cancelled.
+                    </p>
+                  )}
                 </div>
+   <div className="flex flex-wrap gap-2 shrink-0">
 
-                <div className="flex flex-wrap gap-2 shrink-0">
-                  {b.status === 'PENDING' && (
-                    <>
-                      <button
-                        onClick={() => updateStatus(b.id, 'CONFIRMED')}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"
-                      >
-                        <CheckCircle2 size={14} /> Accept
-                      </button>
-                      <button
-                        onClick={() => updateStatus(b.id, 'REJECTED')}
-                        className="px-4 py-2 rounded-xl bg-red-100 text-red-700 text-xs font-bold flex items-center gap-1"
-                      >
-                        <XCircle size={14} /> Decline
-                      </button>
-                    </>
-                  )}
-                  {b.status === 'CONFIRMED' && (
-                    <button
-                      onClick={() => {
-                        setRecordBooking(b);
-                        setPetHealthStatus(b.pet?.healthStatus || 'Healthy');
-                      }}
-                      className="px-4 py-2 rounded-xl bg-[#F26419] text-white text-xs font-bold flex items-center gap-1.5"
-                    >
-                      <Stethoscope size={14} /> Record Exam &amp; Complete
-                    </button>
-                  )}
+                {b.status === 'PENDING' && (
+  <button
+    onClick={() => updateStatus(b.id, 'CONFIRMED')}
+    className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1"
+  >
+    <CheckCircle2 size={14} /> Accept
+  </button>
+)}
+                 {b.status === 'CONFIRMED' && (
+  <button
+    onClick={() => {
+      setRecordBooking(b);
+      setPetHealthStatus(b.pet?.healthStatus || 'Healthy');
+    }}
+    className="px-4 py-2 rounded-xl bg-[#F26419] text-white text-xs font-bold flex items-center gap-1.5"
+  >
+    <Stethoscope size={14} /> Record Exam &amp; Complete
+  </button>
+)}
+
+{b.status === 'PENDING' &&
+  b.cancellationRequestStatus !== 'REQUESTED' &&
+  b.cancellationRequestStatus !== 'APPROVED' && (
+    <button
+      onClick={() => void requestCancellation(b)}
+      className="px-4 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold"
+    >
+      Request Cancellation
+    </button>
+  )}
                 </div>
               </article>
             ))}
@@ -314,7 +374,7 @@ export default function VetAppointmentsPage() {
         )}
       </div>
 
-      {/* Record Clinical Examination & Complete Appointment Modal */}
+    {/* Record Clinical Examination & Complete Appointment Modal */}
       <Modal
         open={Boolean(recordBooking)}
         onClose={() => setRecordBooking(null)}
